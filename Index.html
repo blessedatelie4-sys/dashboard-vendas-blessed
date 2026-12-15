@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blessed Ateliê - Comparativo de Desempenho</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
+        h1, h2, h3, .brand-font { font-family: 'Montserrat', sans-serif; }
+        
+        .card { 
+            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 1.25rem; 
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); padding: 1.25rem 1.5rem; 
+            transition: transform 0.3s ease; display: flex; flex-direction: column;
+            container-type: inline-size;
+        }
+        
+        .kpi-title { font-size: 0.875rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; display: flex; justify-content: space-between; align-items: center; }
+        
+        .kpi-value { 
+            font-weight: 800; margin-top: 0.5rem; letter-spacing: -0.04em; 
+            line-height: 1.2; white-space: nowrap; font-size: clamp(1.25rem, 9.5cqw, 2.25rem); 
+        }
+        
+        .kpi-faturamento { color: #1e293b; }
+        .kpi-vendas { color: #059669; }
+        .kpi-ticket { color: #4f46e5; }
+        .kpi-sangria { color: #dc2626; }
+        
+        .filter-input, .filter-select {
+            appearance: none; background-color: #ffffff; border: 1px solid #cbd5e1; 
+            padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: 0.875rem; 
+            font-weight: 500; color: #334155; outline: none; cursor: pointer;
+            width: 100%; transition: all 0.2s ease;
+        }
+        .filter-input:focus, .filter-select:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
+        .filter-select {
+            padding-right: 2.5rem;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23475569' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+            background-position: right 0.75rem center; background-repeat: no-repeat; background-size: 1em 1em;
+        }
+
+        .header-title { background: linear-gradient(90deg, #0f172a 0%, #3b82f6 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        
+        ::-webkit-scrollbar { height: 6px; width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        
+        canvas { max-height: 100%; }
+
+        #loader {
+            position: fixed; inset: 0; background: #ffffff; z-index: 50; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .spinner {
+            width: 50px; height: 50px; border: 5px solid #e2e8f0; border-top-color: #3b82f6; 
+            border-radius: 50%; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="p-4 md:p-6 lg:p-8">
+
+    <div id="loader">
+        <div class="spinner mb-5"></div>
+        <h2 class="text-2xl font-bold text-slate-800 brand-font">Carregando Painel Tático...</h2>
+    </div>
+
+    <div class="max-w-[1400px] mx-auto hidden" id="main-content">
+        
+        <!-- Header -->
+        <div class="mb-6 mt-2">
+            <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight brand-font uppercase flex items-center gap-2.5">
+                <span class="relative inline-block">
+                    <!-- Gorro de Papai Noel -->
+                    <svg viewBox="0 0 64 64" class="w-7 h-7 md:w-8 md:h-8 absolute -top-3.5 -left-2.5 md:-top-4 md:-left-3 -rotate-[18deg] pointer-events-none drop-shadow-sm" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M16 42C16 24 27 12 42 12C49 12 54 16 55 22C56 27 52 31 48 31C45 31 44 27 40 26C35 25 31 32 31 42H16Z" fill="#DC2626"/>
+                        <path d="M31 42C31 32 35 25 40 26C37 28 35 34 35 42H31Z" fill="#B91C1C"/>
+                        <circle cx="53" cy="27" r="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+                        <rect x="11" y="40" width="26" height="9" rx="4.5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+                    </svg>
+                    <span class="header-title">Blessed</span>
+                </span>
+                <span class="header-title">Ateliê</span>
+            </h1>
+            <p class="text-slate-500 font-medium">Comparativo de Desempenho</p>
+        </div>
+
+        <!-- Módulo de Filtros e Comparação -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mb-8 flex flex-col gap-4">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                
+                <!-- Período Principal -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                    <label class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 block">Período Principal</label>
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="data-inicio" class="filter-input" onchange="updateDashboard()">
+                        <span class="text-slate-400 font-medium text-sm">até</span>
+                        <input type="date" id="data-fim" class="filter-input" onchange="updateDashboard()">
+                    </div>
+                </div>
+
+                <!-- Período Comparativo -->
+                <div class="bg-blue-50/50 p-4 rounded-xl border border-blue-100/50 transition-all" id="cmp-wrapper">
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="text-xs font-bold text-blue-700 uppercase tracking-wider block">Comparar com Período</label>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="toggle-cmp" class="sr-only peer" onchange="toggleCmp()">
+                            <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                        </label>
+                    </div>
+                    <div class="flex items-center gap-2 opacity-40 pointer-events-none transition-all" id="cmp-box">
+                        <input type="date" id="cmp-inicio" class="filter-input bg-white" onchange="updateDashboard()">
+                        <span class="text-slate-400 font-medium text-sm">até</span>
+                        <input type="date" id="cmp-fim" class="filter-input bg-white" onchange="updateDashboard()">
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-100 my-1">
+
+            <!-- Filtros Secundários -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <select id="filter-atelie" onchange="updateDashboard()" class="filter-select"><option value="ALL">Todos os Ateliês</option></select>
+                <select id="filter-vendedora" onchange="updateDashboard()" class="filter-select"><option value="ALL">Todas as Vendedoras</option></select>
+                <select id="filter-modalidade" onchange="updateDashboard()" class="filter-select"><option value="ALL">Todas as Modalidades</option></select>
+            </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 mb-8">
+            <div class="card border-t-4 border-t-blue-600">
+                <div class="kpi-title">Faturamento <span id="var-faturamento"></span></div>
+                <div class="kpi-value kpi-faturamento" id="kpi-faturamento">R$ 0,00</div>
+            </div>
+            <div class="card border-t-4 border-t-emerald-500">
+                <div class="kpi-title">Vendas Fechadas <span id="var-vendas"></span></div>
+                <div class="kpi-value kpi-vendas" id="kpi-qtd">0</div>
+            </div>
+            <div class="card border-t-4 border-t-indigo-600">
+                <div class="kpi-title">Ticket Médio <span id="var-ticket"></span></div>
+                <div class="kpi-value kpi-ticket" id="kpi-ticket">R$ 0,00</div>
+            </div>
+            <div class="card border-t-4 border-t-red-600">
+                <div class="kpi-title">Sangria (Devoluções) <span id="var-devolucoes"></span></div>
+                <div class="kpi-value kpi-sangria" id="kpi-devolucoes">R$ 0,00</div>
+            </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 mb-8">
+            
+            <!-- Linha do Tempo -->
+            <div class="card col-span-1 lg:col-span-2">
+                <h3 class="text-lg font-bold mb-4 text-slate-800">Evolução do Faturamento (Período Principal)</h3>
+                <div class="relative w-full h-[300px] md:h-[350px]"><canvas id="chart-linha-tempo"></canvas></div>
+            </div>
+            
+            <!-- Faturamento por Ateliê -->
+            <div class="card">
+                <h3 class="text-lg font-bold mb-4 text-slate-800">Faturamento por Ateliê</h3>
+                <div class="relative w-full h-[260px] md:h-[310px]"><canvas id="chart-vendas-atelie"></canvas></div>
+            </div>
+
+            <!-- Vendas por Linha / Segmento -->
+            <div class="card">
+                <h3 class="text-lg font-bold mb-4 text-slate-800">Vendas por Linha (Festa, Casual, Acessório e Ajuste)</h3>
+                <div class="relative w-full h-[260px] md:h-[310px]"><canvas id="chart-vendas-categorias"></canvas></div>
+            </div>
+            
+            <!-- Tropa de Choque -->
+            <div class="card col-span-1 lg:col-span-2">
+                <h3 class="text-lg font-bold mb-4 text-slate-800">Tropa de Choque (Vendas por Vendedora)</h3>
+                <div class="relative w-full h-[320px] md:h-[380px]"><canvas id="chart-vendas-vendedora"></canvas></div>
+            </div>
+            
+            <!-- Sangria por Vendedora -->
+            <div class="card col-span-1 lg:col-span-2">
+                <h3 class="text-lg font-bold mb-4 text-slate-800">Sangria: Ranking de Devoluções por Vendedora</h3>
+                <div class="relative w-full h-[300px] md:h-[350px]"><canvas id="chart-devolucoes-vendedora"></canvas></div>
+            </div>
+            
+            <div class="card">
+                <h3 class="text-lg font-bold mb-4 text-slate-800">Estilo x Vendedora (Top 10)</h3>
+                <div class="relative w-full h-[300px] md:h-[350px]"><canvas id="chart-estilo-vendedora"></canvas></div>
+            </div>
+            
+            <div class="card">
+                <h3 class="text-lg font-bold mb-4 text-slate-800">Modalidade x Vendedora (Top 10)</h3>
+                <div class="relative w-full h-[300px] md:h-[350px]"><canvas id="chart-modalidade-vendedora"></canvas></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // ATENÇÃO PEDRO: COLE O LINK CSV DO SEU GOOGLE SHEETS AQUI ABAIXO!
+        // =========================================================================
+        const LINK_DO_GOOGLE_SHEETS = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQOtWDCRlKs3e13M4aY04_OT2EhqGwDmR0iFjfp5jj86oSXL_PSbIoGnobWE31RAcZZDPKpbWTQUUxE/pub?gid=1392739354&single=true&output=csv"; 
+        
+        let rawData = [];
+        let charts = {};
+        const formatter = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+        window.onload = () => {
+            if(LINK_DO_GOOGLE_SHEETS === "COLE_SEU_LINK_AQUI") {
+                alert("Você precisa colar o link CSV do Google Sheets no código-fonte primeiro!");
+                return;
+            }
+
+            Papa.parse(LINK_DO_GOOGLE_SHEETS, {
+                download: true, header: true, skipEmptyLines: true,
+                complete: function(results) { processData(results.data); },
+                error: function(err) { alert("Erro de sincronização: " + err); }
+            });
+        };
+
+        function processData(sheetData) {
+            const parseNumber = (val) => {
+                if(!val) return 0;
+                if(typeof val === 'number') return val;
+                let s = String(val).replace('R$', '').trim().replace(/\./g, '').replace(',', '.');
+                return parseFloat(s) || 0;
+            };
+            
+            const parseDate = (val) => {
+                if(!val) return '';
+                if(val.includes('/')) {
+                    const p = val.split('/');
+                    if(p.length === 3) return `${p[2].length === 2 ? '20'+p[2] : p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+                }
+                return val.substring(0, 10);
+            };
+
+            rawData = sheetData.map(row => {
+                const getCol = (name) => Object.keys(row).find(k => k.trim().toUpperCase() === name.toUpperCase());
+                let vendedora = row[getCol('VENDEDORA')] || "";
+                if(vendedora.toUpperCase() === 'EDUARDA SOARES') vendedora = 'Eduarda Freitas';
+
+                const dataFormatada = parseDate(row[getCol('DATA')]);
+                return {
+                    "DATA": dataFormatada,
+                    "ATELIÊ": row[getCol('ATELIÊ')] || '',
+                    "VENDEDORA": vendedora,
+                    "ESTILO": row[getCol('ESTILO')] || '',
+                    "MODALIDADE": row[getCol('MODALIDADE')] || '',
+                    "VALOR FINAL": parseNumber(row[getCol('VALOR FINAL')]),
+                    "MÊS_RAW": dataFormatada ? dataFormatada.substring(0, 7) : ""
+                };
+            }).filter(d => d['DATA'] && d['DATA'] !== "");
+
+            document.getElementById('loader').style.display = 'none';
+            document.getElementById('main-content').classList.remove('hidden');
+
+            initFilters(); 
+            updateDashboard();
+        }
+
+        function initFilters() {
+            const populate = (id, key) => {
+                const select = document.getElementById(id);
+                [...new Set(rawData.map(d => d[key]))].filter(Boolean).sort().forEach(v => select.add(new Option(v, v)));
+            };
+            populate('filter-atelie', 'ATELIÊ');
+            populate('filter-vendedora', 'VENDEDORA');
+            populate('filter-modalidade', 'MODALIDADE');
+        }
+
+        function toggleCmp() {
+            const isChecked = document.getElementById('toggle-cmp').checked;
+            const box = document.getElementById('cmp-box');
+            const wrapper = document.getElementById('cmp-wrapper');
+            if(isChecked) {
+                box.classList.remove('opacity-40', 'pointer-events-none');
+                wrapper.classList.add('bg-blue-100/50', 'border-blue-200');
+            } else {
+                box.classList.add('opacity-40', 'pointer-events-none');
+                wrapper.classList.remove('bg-blue-100/50', 'border-blue-200');
+            }
+            updateDashboard();
+        }
+
+        function filterDataset(inicioId, fimId) {
+            const dInicio = document.getElementById(inicioId).value;
+            const dFim = document.getElementById(fimId).value;
+            const atelie = document.getElementById('filter-atelie').value;
+            const vend = document.getElementById('filter-vendedora').value;
+            const mod = document.getElementById('filter-modalidade').value;
+
+            return rawData.filter(d => {
+                if (dInicio && d['DATA'] < dInicio) return false;
+                if (dFim && d['DATA'] > dFim) return false;
+                if (atelie !== 'ALL' && d['ATELIÊ'] !== atelie) return false;
+                if (vend !== 'ALL' && d['VENDEDORA'] !== vend) return false;
+                if (mod !== 'ALL' && d['MODALIDADE'] !== mod) return false;
+                return true;
+            });
+        }
+
+        function calcMetrics(arr) {
+            const sales = arr.filter(d => !d['MODALIDADE'].toUpperCase().includes('DEVOLU'));
+            const returns = arr.filter(d => d['MODALIDADE'].toUpperCase().includes('DEVOLU'));
+            const fat = sales.reduce((s, d) => s + d['VALOR FINAL'], 0);
+            const dev = returns.reduce((s, d) => s + d['VALOR FINAL'], 0);
+            const qtd = sales.length;
+            return { fat, dev, qtd, tk: qtd > 0 ? fat/qtd : 0, sales, returns };
+        }
+
+        function renderVariation(curr, prev, elId, isInverse = false) {
+            const el = document.getElementById(elId);
+            if(!document.getElementById('toggle-cmp').checked || !prev || prev === 0) { el.innerHTML = ''; return; }
+            
+            const pct = ((curr - prev) / prev) * 100;
+            const isPos = pct > 0;
+            const isGood = isInverse ? !isPos : isPos;
+            const color = isGood ? 'text-emerald-600 bg-emerald-100' : 'text-red-600 bg-red-100';
+            const icon = isPos ? '▲' : '▼';
+            
+            el.innerHTML = `<span class="px-2 py-0.5 rounded-full flex items-center gap-1 text-[11px] font-bold ${color} border border-white shadow-sm">${icon} ${Math.abs(pct).toFixed(1)}%</span>`;
+        }
+
+        function destroyChart(id) { if (charts[id]) charts[id].destroy(); }
+        Chart.defaults.font.family = "'Inter', sans-serif";
+
+        function updateDashboard() {
+            const dataMain = filterDataset('data-inicio', 'data-fim');
+            const metricsMain = calcMetrics(dataMain);
+            
+            const isCmp = document.getElementById('toggle-cmp').checked;
+            let metricsCmp = null;
+            
+            if (isCmp) {
+                const dataCmp = filterDataset('cmp-inicio', 'cmp-fim');
+                metricsCmp = calcMetrics(dataCmp);
+            }
+
+            // Atualiza KPIs Principais
+            document.getElementById('kpi-faturamento').innerText = formatter.format(metricsMain.fat);
+            document.getElementById('kpi-qtd').innerText = metricsMain.qtd.toLocaleString('pt-BR');
+            document.getElementById('kpi-ticket').innerText = formatter.format(metricsMain.tk);
+            document.getElementById('kpi-devolucoes').innerText = formatter.format(metricsMain.dev);
+
+            // Atualiza Variações
+            if (isCmp) {
+                renderVariation(metricsMain.fat, metricsCmp.fat, 'var-faturamento');
+                renderVariation(metricsMain.qtd, metricsCmp.qtd, 'var-vendas');
+                renderVariation(metricsMain.tk, metricsCmp.tk, 'var-ticket');
+                renderVariation(metricsMain.dev, metricsCmp.dev, 'var-devolucoes', true);
+            } else {
+                ['var-faturamento', 'var-vendas', 'var-ticket', 'var-devolucoes'].forEach(id => document.getElementById(id).innerHTML = '');
+            }
+
+            // --- GRÁFICOS ---
+            const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+            const formatMonth = yyyy_mm => `${months[parseInt(yyyy_mm.split('-')[1])-1]}/${yyyy_mm.substring(2,4)}`;
+            const gridConfig = { color: '#f1f5f9' };
+
+            // 1. Linha do Tempo
+            const mesesRaw = [...new Set(dataMain.map(d => d['MÊS_RAW']))].sort();
+            const atelies = [...new Set(dataMain.map(d => d['ATELIÊ']))];
+            const atelieColors = { VM: '#3b82f6', SG: '#10b981' };
+            
+            destroyChart('chart-linha-tempo');
+            charts['chart-linha-tempo'] = new Chart(document.getElementById('chart-linha-tempo'), {
+                type: 'line',
+                data: {
+                    labels: mesesRaw.map(formatMonth),
+                    datasets: atelies.map(at => ({
+                        label: at,
+                        data: mesesRaw.map(m => metricsMain.sales.filter(d => d['ATELIÊ'] === at && d['MÊS_RAW'] === m).reduce((s, d) => s + d['VALOR FINAL'], 0)),
+                        borderColor: atelieColors[at] || '#6366f1', backgroundColor: (atelieColors[at] || '#6366f1')+'22', 
+                        tension: 0.3, borderWidth: 3, fill: true, pointRadius: 4
+                    }))
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false, 
+                    scales: { y: { grid: gridConfig, ticks: { callback: v => formatter.format(v) } } },
+                    plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatter.format(c.parsed.y)}` } } }
+                }
+            });
+
+            // 2. Faturamento por Ateliê
+            const calcAtelieSum = (salesArr) => {
+                const res = {};
+                salesArr.forEach(d => res[d['ATELIÊ']] = (res[d['ATELIÊ']] || 0) + d['VALOR FINAL']);
+                return res;
+            };
+            const sumMainAtelie = calcAtelieSum(metricsMain.sales);
+            const dsAtelie = [{ label: 'Período Principal', data: Object.keys(sumMainAtelie).map(k => sumMainAtelie[k]), backgroundColor: '#3b82f6', borderRadius: 6 }];
+            if (isCmp) {
+                const sumCmpAtelie = calcAtelieSum(metricsCmp.sales);
+                dsAtelie.push({ label: 'Período Comparativo', data: Object.keys(sumMainAtelie).map(k => sumCmpAtelie[k] || 0), backgroundColor: '#94a3b8', borderRadius: 6 });
+            }
+            destroyChart('chart-vendas-atelie');
+            charts['chart-vendas-atelie'] = new Chart(document.getElementById('chart-vendas-atelie'), {
+                type: 'bar', data: { labels: Object.keys(sumMainAtelie), datasets: dsAtelie },
+                options: { 
+                    responsive: true, maintainAspectRatio: false, 
+                    scales: { y: { beginAtZero: true, grid: gridConfig, ticks: { callback: v => formatter.format(v) } }, x: { grid: { display: false } } },
+                    plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatter.format(c.parsed.y)}` } } }
+                }
+            });
+
+            // 3. Vendas por Linha (Moda Festa, Moda Casual, Acessório e Ajuste)
+            const categoriasAlvo = ['Moda Festa', 'Moda Casual', 'Acessório', 'Ajuste'];
+            const normalizeStr = (str) => String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+            
+            const getCategoria = (row) => {
+                const texto = `${normalizeStr(row['ESTILO'])} ${normalizeStr(row['MODALIDADE'])}`;
+                if (texto.includes('FESTA')) return 'Moda Festa';
+                if (texto.includes('CASUAL')) return 'Moda Casual';
+                if (texto.includes('ACESSORIO')) return 'Acessório';
+                if (texto.includes('AJUSTE')) return 'Ajuste';
+                return null;
+            };
+
+            const calcCatMetrics = (salesArr) => {
+                const res = {
+                    'Moda Festa': { val: 0, qtd: 0 },
+                    'Moda Casual': { val: 0, qtd: 0 },
+                    'Acessório': { val: 0, qtd: 0 },
+                    'Ajuste': { val: 0, qtd: 0 }
+                };
+                salesArr.forEach(d => {
+                    const cat = getCategoria(d);
+                    if (cat && res[cat]) {
+                        res[cat].val += d['VALOR FINAL'];
+                        res[cat].qtd += 1;
+                    }
+                });
+                return res;
+            };
+
+            const catMain = calcCatMetrics(metricsMain.sales);
+            const dsCategorias = [{
+                label: 'Período Principal',
+                data: categoriasAlvo.map(c => catMain[c].val),
+                qtds: categoriasAlvo.map(c => catMain[c].qtd),
+                backgroundColor: isCmp ? '#2563eb' : ['#4f46e5', '#2563eb', '#10b981', '#f59e0b'],
+                borderRadius: 6
+            }];
+
+            if (isCmp) {
+                const catCmp = calcCatMetrics(metricsCmp.sales);
+                dsCategorias.push({
+                    label: 'Período Comparativo',
+                    data: categoriasAlvo.map(c => catCmp[c].val),
+                    qtds: categoriasAlvo.map(c => catCmp[c].qtd),
+                    backgroundColor: '#94a3b8',
+                    borderRadius: 6
+                });
+            }
+
+            destroyChart('chart-vendas-categorias');
+            charts['chart-vendas-categorias'] = new Chart(document.getElementById('chart-vendas-categorias'), {
+                type: 'bar',
+                data: { labels: categoriasAlvo, datasets: dsCategorias },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: isCmp },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => {
+                                    const valor = formatter.format(ctx.parsed.y);
+                                    const qtd = ctx.dataset.qtds[ctx.dataIndex];
+                                    return `${ctx.dataset.label}: ${valor} (${qtd} ${qtd === 1 ? 'venda' : 'vendas'})`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: gridConfig, ticks: { callback: v => formatter.format(v) } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // 4. Vendas por Vendedora (Top 10)
+            const calcVendSum = (salesArr) => {
+                const res = {};
+                salesArr.forEach(d => { if(d['VENDEDORA']) res[d['VENDEDORA']] = (res[d['VENDEDORA']] || 0) + d['VALOR FINAL']; });
+                return res;
+            };
+            const sumMainVend = calcVendSum(metricsMain.sales);
+            const topVend = Object.entries(sumMainVend).sort((a,b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
+            
+            const dsVend = [{ label: 'Período Principal', data: topVend.map(v => sumMainVend[v]), backgroundColor: '#10b981', borderRadius: 4 }];
+            if (isCmp) {
+                const sumCmpVend = calcVendSum(metricsCmp.sales);
+                dsVend.push({ label: 'Período Comparativo', data: topVend.map(v => sumCmpVend[v] || 0), backgroundColor: '#cbd5e1', borderRadius: 4 });
+            }
+            destroyChart('chart-vendas-vendedora');
+            charts['chart-vendas-vendedora'] = new Chart(document.getElementById('chart-vendas-vendedora'), {
+                type: 'bar', data: { labels: topVend, datasets: dsVend },
+                options: { 
+                    indexAxis: 'y', responsive: true, maintainAspectRatio: false, 
+                    scales: { x: { beginAtZero: true, grid: gridConfig, ticks: { callback: v => formatter.format(v) } }, y: { grid: { display: false } } },
+                    plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatter.format(c.parsed.x)}` } } }
+                }
+            });
+
+            // 5. Sangria (Devoluções por Vendedora)
+            const sumMainDev = calcVendSum(metricsMain.returns);
+            const topDev = Object.entries(sumMainDev).sort((a,b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
+            
+            const dsDev = [{ label: 'Período Principal', data: topDev.map(v => sumMainDev[v]), backgroundColor: '#ef4444', borderRadius: 4 }];
+            if (isCmp) {
+                const sumCmpDev = calcVendSum(metricsCmp.returns);
+                dsDev.push({ label: 'Período Comparativo', data: topDev.map(v => sumCmpDev[v] || 0), backgroundColor: '#fca5a5', borderRadius: 4 });
+            }
+            destroyChart('chart-devolucoes-vendedora');
+            charts['chart-devolucoes-vendedora'] = new Chart(document.getElementById('chart-devolucoes-vendedora'), {
+                type: 'bar', data: { labels: topDev, datasets: dsDev },
+                options: { 
+                    indexAxis: 'y', responsive: true, maintainAspectRatio: false, 
+                    scales: { x: { beginAtZero: true, grid: gridConfig, ticks: { callback: v => formatter.format(v) } }, y: { grid: { display: false } } },
+                    plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatter.format(c.parsed.x)}` } } }
+                }
+            });
+
+            // 6 e 7. Stacked Charts (Estilo e Modalidade)
+            const top10Data = metricsMain.sales.filter(d => topVend.includes(d['VENDEDORA']));
+            const renderStacked = (id, key, bgColors) => {
+                const cats = [...new Set(top10Data.map(d => d[key]))].filter(Boolean);
+                destroyChart(id);
+                charts[id] = new Chart(document.getElementById(id), {
+                    type: 'bar',
+                    data: {
+                        labels: topVend,
+                        datasets: cats.map((cat, idx) => ({
+                            label: cat,
+                            data: topVend.map(v => top10Data.filter(d => d['VENDEDORA'] === v && d[key] === cat).length),
+                            backgroundColor: bgColors[idx % bgColors.length]
+                        }))
+                    },
+                    options: { 
+                        responsive: true, maintainAspectRatio: false, 
+                        scales: { x: { stacked: true }, y: { stacked: true, grid: gridConfig } },
+                        plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y} vendas` } } }
+                    }
+                });
+            };
+            renderStacked('chart-estilo-vendedora', 'ESTILO', ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981']);
+            renderStacked('chart-modalidade-vendedora', 'MODALIDADE', ['#1d4ed8', '#0ea5e9', '#64748b']);
+        }
+    </script>
+</body>
+</html>
